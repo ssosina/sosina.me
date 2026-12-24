@@ -1,0 +1,55 @@
+name: Deploy to GitHub Pages
+
+# When to run: on every push to master, or by hand from the Actions tab.
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# What the workflow is allowed to do: read the code and publish to Pages.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Only one deployment at a time.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  # Job 1: build the site on a temporary Linux machine.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Build the site into dist
+        run: npm run build
+
+      - name: Save dist for the deploy job
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  # Job 2: publish the build. Only runs if the build succeeded.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
